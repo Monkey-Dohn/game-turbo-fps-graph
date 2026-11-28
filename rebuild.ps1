@@ -8,8 +8,8 @@ $ErrorActionPreference = 'Stop'
 $Root = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 if (-not $Root) { $Root = (Get-Location).Path }
 $Java = 'C:\Program Files (x86)\Common Files\Oracle\Java\java8path\java.exe'
-$SmaliRoot = 'C:\Users\Dohn\AppData\Local\Temp\smali'
-$BuildTools = 'C:\Users\Dohn\AppData\Local\Temp\bt35\android-15'
+$SmaliRoot = 'C:\Users\Dohn\AppData\Local\Temp\buildtools_smali'
+$BuildTools = 'C:\Users\Dohn\Desktop\DSH\tools\bt34\android-14'
 $Adb = 'C:\platform-tools\adb.exe'
 $Dex = Join-Path $Root 'classes.dex'
 $Unsigned = Join-Path $Root 'unsigned.apk'
@@ -22,6 +22,7 @@ $SmaliClasspath = @(
     (Join-Path $SmaliRoot 'dexlib2.jar'),
     (Join-Path $SmaliRoot 'guava.jar'),
     (Join-Path $SmaliRoot 'antlr.jar'),
+    (Join-Path $SmaliRoot 'antlr3.jar'),
     (Join-Path $SmaliRoot 'jcommander.jar'),
     (Join-Path $SmaliRoot 'util.jar')
 ) -join ';'

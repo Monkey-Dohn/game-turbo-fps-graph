@@ -757,3 +757,235 @@ cd "C:\Users\Dohn\Desktop\FPS帧率图改造"
 - 关键修复：`Main` 三个 `findClass` 判空方向由 `if-nez` 改为 `if-eqz`，否则 Hook 全部被跳过；`ReleaseHook` 清 Handler 回调后再解绑并拦截 `stopService`，避免面板关闭后残留回调；onAttached-only + `identityHashCode` 守卫解决重复贴标签、二次打开失效。
 - 回滚：停用模块 / 卸载即可，系统分区未改动。
 - 可复现：源码、基础 APK、签名、构建脚本均在本目录；按 `rebuild.ps1` 可重建。
+
+---
+
+## 16. 2026-11-28 复盘：旧版面板反向移植与 LSPosed 环境排查
+
+本轮目标是"把旧版帧率图（251×54dp、innerPadding 6dp、默认可见）恢复出来"。尝试了三条路线，全部走到底，结论记录如下。
+
+### 16.1 关键静态结论：新旧 FrameRateView 是同一份实现
+
+- 旧版（12.3.5）与新版（13.6.5）的 `com.miui.gamebooster.framerate.FrameRateView.smali`
+  **行数完全相同（1948 行）**，常量位置逐行对应。
+- 三个绘制参数在新旧版都是同一组默认值：
+  - `gb_frame_rate_view_default_inner_padding` = 6.0dip
+  - `gb_frame_rate_view_curve_width` = 2.0dip
+  - `gb_frame_rate_view_scale_text_size` = 8.0dip
+- **结论：曲线绘制逻辑从未改变，视觉差异 100% 来自布局参数**
+  （旧版 `251dp × 54dp` + 居中；新版 `gone + 0dp`，由 PanelHook 拉到 60dp）。
+- 因此"移植旧面板类"是绕远路，正确做法只需改布局尺寸/可见性。
+
+### 16.2 旧版资源在新版 APK 中仍然存在
+
+用 `aapt2 dump resources` 比对旧版 21 个资源名，**20/20 在新版 APK 中命中**：
+
+| 类型 | 旧 ID → 新 ID 示例 |
+|---|---|
+| layout | `game_toolbox_performance_panel_view`: `0x7f0e01d1` → `0x7f0e01df` |
+| id | `game_mode_fps_graphic`: `0x7f0b04a1` → `0x7f0b0516` |
+| dimen | `dp_11`: `0x7f070433` → `0x7f070446` |
+
+旧布局、旧 id、旧 dimen 都还在 APK 里，只是没有代码引用。
+
+### 16.3 路线 A：整包替换旧 securitycenter —— 不可行
+
+- 旧版 12.3.5 换到新系统：`Failed to parse XML configuration from om_settings`、
+  `No package ID 7f found for resource ID 0x7f08039f`（新版独有资源），Application 起不来，进程循环崩溃。
+- 根因是 **API/资源版本不兼容**，不是签名问题（两版签名相同，均为 MIUI 平台签名 `c9009d01…`）。
+
+### 16.4 路线 B：改 APK 布局 XML + Magisk 挂载 —— 卡在签名
+
+可行部分（已全部跑通）：
+
+1. apktool 反编译 → 改 `res/layout/game_toolbox_performance_panel_view_new.xml`：
+   `visibility=visible`、`layout_width=251.0dip`、`layout_height=54.0dip`、加 `constraintEnd`
+2. **apktool 2.11.1 的 `-s` 只对 `decode` 有效**，`build` 一定会编 smali；
+   绕过办法：**删除 `smali*` 目录**，apktool 会改用 `original/` 里的原 dex。
+3. **apktool 重建只输出 1 个 dex**（`classes2.dex`），必须手动从原 APK 补回
+   `classes.dex`、`classes3.dex`、`classes4.dex`。
+4. 资源编译的两个坑：
+   - `res/values-ug-rCN/strings.xml` XML 非良构（line 6978）→ 直接删除该语言目录
+   - `dimens.xml` 引用了框架私有资源 `@android:dimen/notification_custom_view_max_image_height_low_ram`
+     → 改成固定值 `48.0dip`
+5. 签名产物 66.5 MB，可正常安装/挂载。
+
+**失败点**：debug 签名不被系统接受，`com.miui.securitycenter` 整个包从系统消失。
+需要 CorePatch 关闭签名校验，而 CorePatch 又是 LSPosed 模块 → 进入路线 C 的死结。
+
+### 16.5 路线 C：LSPosed 环境排查 —— 修好启动，模块仍不加载
+
+**已修复的真问题（重要）**：
+
+- `lspd` 守护进程**从未启动**。根因是 `/data/adb/modules/zygisk_lsposed/service.sh`
+  权限为 `644`（不可执行）——用 Windows 7z/tar 重打包 LSPosed 模块时丢失了 Unix 执行权限。
+- 修复：`chmod 755 service.sh daemon lspd` 等，`lspd` 随即启动。
+- 用官方 `https://lsposed.zip`（v2.2.1 / 7912，与设备同版本）重新
+  `magisk --install-module` 后，`:ui` 里能看到
+  `/data/adb/modules/zygisk_lsposed/zygisk/arm64-v8a.so` 被映射，
+  lspd 日志出现 `LSPosed HyperOS Runtime injected`。
+
+**未解决的缺陷**：
+
+- 框架注入成功，但 `modules.log` 永远只有一行 `----part 1 start----`，
+  **lspd 不加载任何模块**（`com.xiaomi.fpsgraph`、`org.lsposed.corepatch` 均 `enabled=1` 也不加载）。
+- 已排除：API 版本（legacy 93 → 102 无变化）、`dex2oat_service.db` 缓存、
+  数据库表结构（`modules(mid,module_pkg_name,apk_path,enabled)` / `scope(mid,app_pkg_name,user_id)`）、
+  孤儿 scope、模块 APK 完整性、Manifest `xposedminversion`。
+- 判断：**LSPosed 2.2.1 (7912) 在 HyperOS 4 / Android 17 上的模块扫描缺陷**，非配置可解。
+
+### 16.6 附带踩到的系统坑
+
+- **`pm install -r /product/priv-app/.../X.apk` 会把包装成 `/data/app` 的"更新层"**，
+  使 `pm path` 指向 `/data/app` 的 debug 签名副本，导致该 APK 的所有 Activity 解析失败
+  （表现为 `Error type 3: Activity class does not exist`）。
+  修复：`pm uninstall-system-updates com.miui.securitycenter`，然后重启。
+- **删 `/data/system/packages.xml` 会重建包库**，但同时会让部分应用的 Activity 索引残缺；
+  锁屏状态下 `am start` 一律报 `Activity does not exist`，属正常现象，解锁后再判断。
+- `MainActivity` 对 `com.miui.securitycenter` 不是桌面入口（HyperOS 从
+  设置→安全，即 `Settings$SecurityDashboardActivity` 进入），不要拿它当健康检查指标。
+
+### 16.7 当前结论与后续
+
+- **曲线本体已可用**（PanelHook 把 `FrameRateView` 拉到 60dp 并显示），
+  与旧版仅差 `54dp` 高度和宽度是否固定为 251dp 居中。
+- 若日后 LSPosed 修复模块加载：只需在 `PanelHook` 里把高度常量改为 `54dp`、
+  宽度设为 251dp，即可 1:1 复刻旧版曲线，**无需修改系统 APK、无需 CorePatch**。
+- 若坚持走改 APK 路线：必须解决 debug 签名问题（需要 MIUI 平台私钥，当前无法获得）。
+- 本轮结束时设备状态：`MIUISecurityCenter` 原版 13.6.5（`/product`，无挂载）、
+  `oldgameturbo` Magisk 模块禁用、`fpsgraph`/`corepatch` 均设为 `enabled=0`。
+
+### 16.8 补充：换 Vector 框架（2026-11-28 下午）
+
+在 LSPosed 2.2.1 确认不加载模块后，改用 **Vector 2.2 (3080)**（`JingMatrix/Vector`，
+官方注明 Android 8.1~17 全支持，API 与 Xposed 一致）。
+
+**Vector 侧结果**：
+
+- 安装：`magisk --install-module Vector-v2.2-3080-Release.zip` → `Welcome to Vector!`
+- 守护进程 `vectord` 正常启动
+- `vector-cli` 可用（比 LSPosed 改 sqlite 干净得多）：
+  - `cli status` → `Framework Version: 2.2 / API Version: 102 / Enabled Modules: 1`
+  - `cli modules enable com.xiaomi.fpsgraph` → `Enabled: [com.xiaomi.fpsgraph]`
+  - `cli scope add com.xiaomi.fpsgraph com.miui.securitycenter/0` → 成功
+  - `cli modules ls` **能列出全部已装模块**（含 fpsgraph、hyperceiler 等 10+ 个）
+- `:ui` 进程里能看到 `/data/adb/modules/zygisk_vector/zygisk/arm64-v8a.so` 被映射（4 段）
+
+**但模块代码仍然不加载**：
+
+- `logcat` 里从未出现 `FPSGraph: loaded in com.miui.securitycenter`
+- `/proc/<:ui pid>/maps` 里 `grep -i fpsgraph` = **0**（模块 APK 未被映射进进程）
+
+**排除项（已实验）**：
+
+| 变量 | 实验 | 结果 |
+|---|---|---|
+| `xposedminversion` | 102 → **93**（legacy 模式） | 无变化 |
+| 框架 | LSPosed 2.2.1 → Vector 2.2 | 无变化 |
+| 模块入口 | `assets/xposed_init` = `com.xiaomi.fpsgraph.Main\n`，dex 里 `Lcom/xiaomi/fpsgraph/Main;` 存在 | 正确 |
+| dex 格式 | version 039，15 个类，13340 字节 | 正常 |
+| scope / enabled | CLI 与 Manager 均确认正确 | 正确 |
+| 模块 APK 权限 | `service.sh` 修复后 `lspd`/`vectord` 均正常启动 | 正常 |
+
+**剩余嫌疑（未验证）**：
+
+- 本模块 APK 是**手工重建**的：`resources.arsc` 仅 **40 字节**（正常应为数百 KB），
+  `AndroidManifest.xml` 1772 字节（经 apktool 重编）。两个框架扫描时可能因 APK 结构畸形而跳过。
+- **下一步建议**：用 `aapt2 compile` + `aapt2 link` 从零生成标准 `resources.arsc`，
+  再做模块壳，而不是继续用现在这个 40 字节的包。
+
+**本轮结束时设备状态（已全部回滚）**：
+
+```
+MIUISecurityCenter     原版 13.6.5（/product/priv-app/，0 个 bind mount）
+zygisk_lsposed         disable
+zygisk_vector          disable
+oldgameturbo           disable
+fpsgraph               Vector 侧 disabled
+```
+
+**保留产物**：
+
+- `C:\Users\Dohn\AppData\Local\Temp\patched_sec_signed.apk`（65 MB，布局已改 251×54dp，需 CorePatch 才能挂载）
+- `FPS帧率图改造\fpsgraph.apk`（16.8 KB，`xposedminversion=93`，含 `PanelSwapHook`）
+- `FPS帧率图改造\src\*`（全部 smali 源码，含 `PanelSwapHook.smali`）
+- `F:\device_backup\boot_20261127.img` / `vbmeta_20261127.img`
+
+### 16.9 【重要·修正】真正的根因（2026-11-28 19:20 复现确认）
+
+**16.5 / 16.8 里"LSPosed/Vector 平台限制、模块 APK 结构畸形"的结论是错误的。**
+按 `NEXT-STEPS.md` 走完 A–D 后，步骤 C 真正通过。真实原因有五个，全部是环境问题，与模块 APK 无关：
+
+#### 1. 这台机器上根本没有 Zygisk 在工作
+
+```bash
+magisk --sqlite "select * from settings"   # zygisk=0
+ls /data/adb/modules/zygisksu/            # 存在 disable 标记
+```
+
+- `Zygisk Next`（`zygisksu`）目录里躺着 `disable`，Magisk 自带 Zygisk 也是关的
+- 结果：`/proc/zygote64/maps` 里**一个 zygisk 库都没有**，框架无从注入任何进程
+- **移除 `disable` 后**：`grep -c zygisk /proc/zygote64/maps` = **6**，注入链路立刻恢复
+
+> 这是 16.5/16.8 里所有"框架注入成功但模块不加载"的真正原因之一——
+> 当时看到的 `zygisk/arm64-v8a.so` 映射是 **模块自身的 so 被 dlopen**，不是 zygisk 注入链在工作。
+
+#### 2. Magisk 31.1 对含 `zygisk/` 目录的模块跳过 service.sh
+
+- 开机日志：`zygisk_vector: ignore`（不是 disable）
+- 后果：`vectord` 时有时无，`service.sh` 根本不执行
+- **解法**：`/data/adb/service.d/zz_vector_boot.sh` 里等 `sys.boot_completed=1` 后再拉起守护：
+
+```sh
+#!/system/bin/sh
+until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 1; done
+sleep 5
+M=/data/adb/modules/zygisk_vector
+[ -f "$M/disable" ] && exit 0
+pgrep -f vectord >/dev/null || ( cd "$M" && ./daemon --force & )
+```
+
+- 加完后每次开机 `vectord` 都在
+
+#### 3. `securitycenter:ui` 跑在 uid 1000（system）
+
+- `ps -A -o USER,NAME | grep securitycenter:ui` → **system**，不是 app 的 10300
+- 只写 `com.miui.securitycenter/0` 作用域**永远进不去 `:ui`**
+- **必须补**：`cli scope add com.xiaomi.fpsgraph android/0`（系统框架作用域）
+- 补上后 `:ui`、`.remote`、`.power`、`.cache`、主进程五个全部被注入
+
+#### 4. `Entry.smali` 只实现了 `onPackageLoaded`
+
+- `XposedModuleInterface` 是 **6 个抽象方法**：
+  `onModuleLoaded` / `onPackageLoaded` / `onPackageReady` / `onHotReloading` / `onHotReloaded` / `onSystemServerStarting`
+- 只覆盖一个时框架不会回调（Vector 的接口校验严格）
+- 补齐后回调正常
+
+#### 5. 重装模块 APK 后必须重启
+
+- 重装后 `/data/app/~~xxx==` 目录名变化，框架缓存的 `apk_path` 失效
+- **以后每次重装模块 APK 都要重启一次**，让框架重新扫描路径
+
+#### 验证通过的日志（五个进程全命中）
+
+```
+I/FPSGraph: com.miui.securitycenter:ui → pkg=com.miui.securitycenter → loaded in com.miui.securitycenter
+I/FPSGraph: PerformancePanelViewNew hooked
+```
+
+命中进程：`com.miui.securitycenter`、`:ui`、`.remote`、`.power`、`.cache`
+
+#### 步骤 D 实测结果
+
+- `PanelHook.smali`：高度 `0x42700000`(60dp) → `0x42580000`(54dp)
+- 宽度：`MATCH_PARENT` → `0x437b0000`(251dp)，按 density 换算
+- 内边距：`FrameRateView` 的 `a` 字段本来就是 **17px ≈ 6dp**，与旧版 `innerPadding="6.0dip"` 一致；
+  另补 `setPadding(6dp)` 兜底
+- 运行时日志：`curve h=148`（148 / 2.75 ≈ **54dp**，符合）
+- 曲线横向铺满面板，不再缩在左端；面板截图 FPS 59、曲线铺满
+
+#### 对 16.4 的修正说明
+
+16.4 里"改 APK 布局需要 CorePatch 才能挂载"仍然成立（debug 签名问题真实存在），
+但**不需要走那条路**：通过 Vector + 正确的 scope（含 `android/0`）即可在运行时控制
+`FrameRateView` 尺寸，无需修改系统 APK、无需 CorePatch。

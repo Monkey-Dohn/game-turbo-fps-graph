@@ -71,13 +71,19 @@
 
     iget v4, v4, Landroid/util/DisplayMetrics;->density:F
 
-    const v5, 0x42700000    # 60.0f
+    # 高度 54dp（旧版）
+    const v5, 0x42580000    # 54.0f
 
     mul-float/2addr v5, v4
 
     float-to-int v5, v5
 
-    const/4 v6, -0x1
+    # 宽度 251dp（旧版），替换 MATCH_PARENT
+    const v6, 0x437b0000    # 251.0f
+
+    mul-float/2addr v6, v4
+
+    float-to-int v6, v6
 
     new-instance v7, Landroid/widget/FrameLayout$LayoutParams;
 
@@ -94,6 +100,44 @@
     invoke-virtual {v3, v1}, Landroid/view/ViewGroup;->removeView(Landroid/view/View;)V
 
     invoke-virtual {v3, v1, v2, v7}, Landroid/view/ViewGroup;->addView(Landroid/view/View;ILandroid/view/ViewGroup$LayoutParams;)V
+
+    # innerPadding 6dp（旧版 app:innerPadding="6.0dip"）
+    const v6, 0x40c00000    # 6.0f
+
+    mul-float/2addr v6, v4
+
+    float-to-int v6, v6
+
+    invoke-virtual {v1, v6, v6, v6, v6}, Landroid/view/View;->setPadding(IIII)V
+
+    # 诊断：记录曲线视图尺寸与内部 padding 字段
+    const-string v7, "a"
+
+    invoke-static {v1, v7}, Lde/robv/android/xposed/XposedHelpers;->getIntField(Ljava/lang/Object;Ljava/lang/String;)I
+
+    move-result v7
+
+    new-instance v8, Ljava/lang/StringBuilder;
+
+    const-string v9, "curve h="
+
+    invoke-direct {v8, v9}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+
+    invoke-virtual {v8, v5}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    const-string v9, " fieldA="
+
+    invoke-virtual {v8, v9}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v8, v7}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v8}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v8
+
+    const-string v9, "FPSGraph"
+
+    invoke-static {v9, v8}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;)I
 
     const v1, 0x7f0b0e85
 

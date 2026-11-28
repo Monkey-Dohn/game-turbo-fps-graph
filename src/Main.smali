@@ -17,7 +17,7 @@
 
 # virtual methods
 .method public handleLoadPackage(Lde/robv/android/xposed/callbacks/XC_LoadPackage$LoadPackageParam;)V
-    .registers 12
+    .registers 4
 
     iget-object v0, p1, Lde/robv/android/xposed/callbacks/XC_LoadPackage$LoadPackageParam;->packageName:Ljava/lang/String;
 
@@ -27,16 +27,24 @@
 
     move-result v0
 
-    if-nez v0, :cond_pkg
+    if-nez v0, :ret
 
+    iget-object v1, p1, Lde/robv/android/xposed/callbacks/XC_LoadPackage$LoadPackageParam;->classLoader:Ljava/lang/ClassLoader;
+
+    invoke-virtual {p0, v1}, Lcom/xiaomi/fpsgraph/Main;->init(Ljava/lang/ClassLoader;)V
+
+    :ret
     return-void
+.end method
 
-    :cond_pkg
+.method public init(Ljava/lang/ClassLoader;)V
+    .registers 12
+
+    move-object v1, p1
+
     const-string v4, "FPSGraph"
     const-string v5, "loaded in com.miui.securitycenter"
     invoke-static {v4, v5}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
-
-    iget-object v1, p1, Lde/robv/android/xposed/callbacks/XC_LoadPackage$LoadPackageParam;->classLoader:Ljava/lang/ClassLoader;
 
     :cond_panel
     const-string v0, "com.miui.gamebooster.windowmanager.newbox.newpanel.PerformancePanelViewNew"
@@ -95,6 +103,23 @@
     invoke-static {v2, v0, v3}, Lde/robv/android/xposed/XposedBridge;->hookAllMethods(Ljava/lang/Class;Ljava/lang/String;Lde/robv/android/xposed/XC_MethodHook;)Ljava/util/Set;
 
     const-string v0, "f5"
+
+    invoke-static {v2, v0, v3}, Lde/robv/android/xposed/XposedBridge;->hookAllMethods(Ljava/lang/Class;Ljava/lang/String;Lde/robv/android/xposed/XC_MethodHook;)Ljava/util/Set;
+
+    # 把新版性能面板换成旧版面板（B2）：inflate 之后替换实例
+    const-string v0, "android.view.LayoutInflater"
+
+    invoke-static {v0, v1}, Lde/robv/android/xposed/XposedHelpers;->findClass(Ljava/lang/String;Ljava/lang/ClassLoader;)Ljava/lang/Class;
+
+    move-result-object v2
+
+    if-eqz v2, :end
+
+    new-instance v3, Lcom/xiaomi/fpsgraph/PanelSwapHook;
+
+    invoke-direct {v3}, Lcom/xiaomi/fpsgraph/PanelSwapHook;-><init>()V
+
+    const-string v0, "inflate"
 
     invoke-static {v2, v0, v3}, Lde/robv/android/xposed/XposedBridge;->hookAllMethods(Ljava/lang/Class;Ljava/lang/String;Lde/robv/android/xposed/XC_MethodHook;)Ljava/util/Set;
 
