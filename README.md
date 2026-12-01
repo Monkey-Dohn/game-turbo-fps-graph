@@ -1,40 +1,44 @@
 # Game Turbo 帧率曲线改造 v1.1
 
-把 HyperOS 4 / Android 17 上的 Game Turbo 性能面板换回 HyperOS 3（securitycenter `12.3.5`）的旧版样式：`251×54dp` 帧率曲线默认可见、关掉面板再打开历史接得上、底部恢复「均衡 / 性能」RadioGroup。
+把 HyperOS 4 / Android 17 上的 Game Turbo 性能面板换回 HyperOS 3 的旧版有帧率图的样式。
 
-> **v1.1 是这条改造的最终形态：不再依赖 Xposed / LSPosed。**
-> 用一个 Magisk 模块把 `com.miui.securitycenter` 做 systemless 替换即可。
-> 之前的 LSPosed 模块（v1.02–v1.06）已被淘汰，源码只保留在 git 历史里。
+旧版本LSPosed 模块 v1.02–v1.06 已淘汰，源码仅保留在 git 历史中。
 
+OS4包为移植包，但原理相同应该在其他机型上同样适用
+
+---
+
+## 工作原理
+
+ 通过用Magisk 模块把 `MIUISecurityCenter.apk`（12.3.5）放在 `system/product/priv-app/MIUISecurityCenter/`，
+   启动时通过 systemless bind mount 覆盖 `/product` 下的原文件
 ---
 
 ## 效果
 
 | | HyperOS 4 原生（13.6.5） | 本模块（12.3.5） |
 |---|---|---|
-| 帧率曲线 | `gone + 0dp`，被隐藏 | **`251×54dp`，默认可见** |
-| 曲线历史 | 关面板再开就清空 | **常驻保留，关了再开接得上** |
+| 帧率曲线 | 被隐藏 | **`251×54dp`，恢复可见** |
 | 顶部读数 | 圆环 + 单个数字 | **`平均31FPS 抖动1FPS  实时29FPS`** |
-| 模式切换 | 圆角按钮 | **旧版 RadioGroup（均衡 \| 性能）** |
-| 功能网格 | 改版布局 | **旧版：性能配置 / 内存清理 / 变声器 / 截屏 / 录屏 / 消息屏蔽 / 攻略站 / 准星辅助 / 息屏挂机 / 弹幕通知 / 亮度 / WLAN** |
-
-**只替换 `com.miui.securitycenter`，`securityadd` 与 `securitycore` 保持原版本不动。**
-
+| 模式切换 | 圆角按钮 | **变回旧版** |
+| 功能网格 | 改版布局 | **变回旧版** |
 ---
 
-## 适用环境
+## 测试环境
 
-| 项目 | 值 |
+| 项目 | 详细 |
 |---|---|
 | 机型 | Xiaomi `M2007J17C` / `gauguinpro`（Redmi Note 9 Pro） |
 | 系统 | HyperOS `4.0.5.0.XPCCNXM` |
 | Android | 17 / SDK 37 |
 | Build | `CP2A.260605.016` |
-| 替换包 | `com.miui.securitycenter` **12.3.5-260211.0.1**（来自 HyperOS 3） |
+| 替换包 | `com.miui.securitycenter` **12.3.5-260211.0.1**（来自 HyperOS 3提取） |
 | 原版本 | `13.6.5-261003.0.1` |
 | Root | Magisk（31.1 实测）/ KernelSU / APatch |
 
 其它机型可以复用思路，但 securitycenter 与具体 ROM 强绑定，**不保证可用**。
+
+
 
 ---
 
@@ -146,23 +150,12 @@ adb shell dumpsys package com.miui.securitycenter | grep -m1 versionName
    > 提取来源：旧版本的系统包、或同机型的 HyperOS 3 OTA 包（`product.img` → `priv-app/`）。
    > 这样版本与你的设备匹配，也不会涉及本仓库分发第三方 APK 的问题。
    >
-   > 如果你手上没有 HyperOS 3 的固件，Release 页单独提供了原版 APK 可直接下载：
+   > 手上没有 HyperOS 3 固件的话，Release 页也单独放了原版 APK 可直接下载：
    > [`MIUISecurityCenter-12.3.5-260211.0.1.apk`](https://github.com/Monkey-Dohn/game-turbo-fps-graph/releases/download/v1.1/MIUISecurityCenter-12.3.5-260211.0.1.apk)
-   > （57,906,706 B，md5 `3472a0433f2f859ce92cf93d6ade4aad`）。
-   > 校验 md5 后再放进模块目录，避免下载损坏。
+   > （57,906,706 B，md5 `3472a0433f2f859ce92cf93d6ade4aad`）——**先校验 md5 再放进模块目录**，
+   > 57 MB 的文件从 GitHub 拉取时有概率截断。
 4. 首次安装若跳过「清脏」，几乎必然循环崩溃——按安装第 1 步做。
 
----
-
-## 工作原理
-
-1. Magisk 模块把 `MIUISecurityCenter.apk`（12.3.5）放在 `system/product/priv-app/MIUISecurityCenter/`，
-   启动时通过 systemless bind mount 覆盖 `/product` 下的原文件。
-2. 旧版布局里 `FrameRateView` 是 `251×54dp` + 默认可见（新版是 `gone + 0dp`），
-   且旧面板的 View 常驻不销毁 → `FrameRateViewController.release()` 不执行 →
-   `FrameRateDataService` 不被 `stopService` → **曲线历史得以保留**。
-3. 旧版与新版的 `FrameRateView.smali` **是同一份 1948 行实现**，绘制参数默认值完全相同
-   （6dp 内边距 / 2dp 线宽 / 8dp 刻度）。视觉差异 **100% 来自布局**。
 
 ---
 
