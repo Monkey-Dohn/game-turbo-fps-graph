@@ -1,8 +1,8 @@
-# Game Turbo 帧率曲线改造 v1.3
+# Game Turbo 帧率曲线改造 v1.1
 
 把 HyperOS 4 / Android 17 上的 Game Turbo 性能面板换回 HyperOS 3（securitycenter `12.3.5`）的旧版样式：`251×54dp` 帧率曲线默认可见、关掉面板再打开历史接得上、底部恢复「均衡 / 性能」RadioGroup。
 
-> **v1.3 是这条改造的最终形态：不再依赖 Xposed / LSPosed。**
+> **v1.1 是这条改造的最终形态：不再依赖 Xposed / LSPosed。**
 > 用一个 Magisk 模块把 `com.miui.securitycenter` 做 systemless 替换即可。
 > 之前的 LSPosed 模块（v1.02–v1.06）已被淘汰，源码只保留在 git 历史里。
 
@@ -72,8 +72,8 @@ adb shell pm path com.miui.securitycenter
 ### 2. 安装模块
 
 ```bash
-adb push OldGameTurbo-v1.3.zip /sdcard/
-adb shell su -c 'magisk --install-module /sdcard/OldGameTurbo-v1.3.zip'
+adb push OldGameTurbo-v1.1.zip /sdcard/
+adb shell su -c 'magisk --install-module /sdcard/OldGameTurbo-v1.1.zip'
 adb reboot
 ```
 
@@ -159,7 +159,7 @@ adb shell dumpsys package com.miui.securitycenter | grep -m1 versionName
 
 | 路径 | 用途 |
 |---|---|
-| `module.prop` | Magisk 模块描述（`id=oldgameturbo`，`version=v1.3`） |
+| `module.prop` | Magisk 模块描述（`id=oldgameturbo`，`version=v1.1`） |
 | `system/product/priv-app/MIUISecurityCenter/MIUISecurityCenter.apk` | 被挂载的 securitycenter 12.3.5 |
 | `docs/DEVELOPMENT.md` | 全量开发复盘（16.3 已修订为「整包替换实际可行」） |
 | `docs/OM-SETTINGS-TRACE.md` | `om_settings` 崩溃取证 + 12-01 真机判别实验 |
@@ -177,9 +177,9 @@ adb shell dumpsys package com.miui.securitycenter | grep -m1 versionName
 |---|---|---|
 | `v17` / `v1.02` | LSPosed Hook：恢复曲线、36dp 圆环 | 历史版本 |
 | `v1.06` | LSPosed 现代 API + 旧面板还原 | 未生效（框架对本机 `uid 1000` 进程不加载 libxposed） |
-| **`v1.3`** | **Magisk 整包替换 securitycenter 12.3.5** | **当前最终版本，真机验证通过** |
+| **`v1.1`** | **Magisk 整包替换 securitycenter 12.3.5** | **当前最终版本，真机验证通过** |
 
-v1.3 起 LSPosed 路线废止：目标已经用「换包」直接达成，不需要再绕 Hook。
+v1.1 起 LSPosed 路线废止：目标已经用「换包」直接达成，不需要再绕 Hook。
 
 ---
 
