@@ -145,6 +145,11 @@ adb shell dumpsys package com.miui.securitycenter | grep -m1 versionName
    > `MIUISecurityCenter.apk`**，按 `system/product/priv-app/MIUISecurityCenter/` 放好再打包。
    > 提取来源：旧版本的系统包、或同机型的 HyperOS 3 OTA 包（`product.img` → `priv-app/`）。
    > 这样版本与你的设备匹配，也不会涉及本仓库分发第三方 APK 的问题。
+   >
+   > 如果你手上没有 HyperOS 3 的固件，Release 页单独提供了原版 APK 可直接下载：
+   > [`MIUISecurityCenter-12.3.5-260211.0.1.apk`](https://github.com/Monkey-Dohn/game-turbo-fps-graph/releases/download/v1.1/MIUISecurityCenter-12.3.5-260211.0.1.apk)
+   > （57,906,706 B，md5 `3472a0433f2f859ce92cf93d6ade4aad`）。
+   > 校验 md5 后再放进模块目录，避免下载损坏。
 4. 首次安装若跳过「清脏」，几乎必然循环崩溃——按安装第 1 步做。
 
 ---
