@@ -146,7 +146,7 @@ adb shell dumpsys package com.miui.securitycenter | grep -m1 versionName
 2. **系统更新会覆盖**。OTA 后 `/product` 被重写，需要重新确认模块是否仍生效。
 3. **只在一台设备上验证过**（Redmi Note 9 Pro / HyperOS 4.0.5.0 / Android 17）。
 
-   > **更稳妥的做法**：不要直接装本仓库的 APK，而是**从你自己的 HyperOS 3 固件里提取
+   > **最稳妥的做法**：不要直接装本仓库的 APK，而是**从适合你机型的 HyperOS 3 固件里提取
    > `MIUISecurityCenter.apk`**，按 `system/product/priv-app/MIUISecurityCenter/` 放好再打包。
    > 提取来源：旧版本的系统包、或同机型的 HyperOS 3 OTA 包（`product.img` → `priv-app/`）。
    > 这样版本与你的设备匹配，也不会涉及本仓库分发第三方 APK 的问题。
