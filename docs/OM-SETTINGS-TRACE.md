@@ -166,7 +166,7 @@ python _a1_tools\rid_name.py  "...\MIUISecurityCenter.apk" 7f15004a # ID -> 资�
 
 ## 7. 判别实验结果（真机，2026-12-01）
 
-只挂旧 `securitycenter` 的最小模块，设备 `bd1a576`，`CP2A.260605.016` / SDK 37。
+只挂旧 `securitycenter` 的最小模块，设备 `<DEVICE_SERIAL>`，`CP2A.260605.016` / SDK 37。
 
 ### 7.1 第一次：模块挂上了，但 PMS 没重扫
 

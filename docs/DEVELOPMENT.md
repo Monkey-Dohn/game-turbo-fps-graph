@@ -99,7 +99,7 @@ Game Turbo 的帧率曲线没有被删除，而是新版布局把 `FrameRateView
 | Root | Magisk 31.1 + Zygisk |
 | Hook 框架 | LSPosed 2.2.1 |
 | ADB | `C:\platform-tools\adb.exe` |
-| 设备号 | `bd1a576` |
+| 设备号 | `<DEVICE_SERIAL>` |
 
 ### Game Turbo 宿主
 
@@ -443,15 +443,15 @@ Invalid register: v23. Must be between v0 and v15, inclusive.
 
 | 用途 | 路径 |
 |---|---|
-| 模块工作目录 | `C:\Users\Dohn\AppData\Local\Temp\fpsgraph` |
+| 模块工作目录 | `<LOCAL_PATH>\AppData\Local\Temp\fpsgraph` |
 | Smali 源码 | `...\FPS帧率图改造\src\`（`Main` / `PanelHook` / `RingTint`） |
 | 汇编后 dex | `...\fpsgraph\classes_new.dex` |
 | 基础 APK | `...\fpsgraph\unsigned.apk`（含 manifest、资源、assets） |
 | 重打包脚本 | `...\fpsgraph\repack.py` |
 | 自建签名 | `...\fpsgraph\debug.keystore`（storepass/keypass 均为 `android`，alias `androiddebugkey`） |
-| aapt2 / zipalign / apksigner | `C:\Users\Dohn\AppData\Local\Temp\bt35\android-15\` |
-| smali 工具链 | `C:\Users\Dohn\AppData\Local\Temp\smali\` |
-| framework-res.apk | `C:\Users\Dohn\AppData\Local\Temp\framework-res.apk` |
+| aapt2 / zipalign / apksigner | `<LOCAL_PATH>\AppData\Local\Temp\bt35\android-15\` |
+| smali 工具链 | `<LOCAL_PATH>\AppData\Local\Temp\smali\` |
+| framework-res.apk | `<LOCAL_PATH>\AppData\Local\Temp\framework-res.apk` |
 | Java 8 | `C:\Program Files (x86)\Common Files\Oracle\Java\java8path\java.exe` |
 | ADB | `C:\platform-tools\adb.exe` |
 
@@ -461,31 +461,31 @@ Invalid register: v23. Must be between v0 and v15, inclusive.
 
 ```powershell
 $java = "C:\Program Files (x86)\Common Files\Oracle\Java\java8path\java.exe"
-$smali = "C:\Users\Dohn\AppData\Local\Temp\smali"
+$smali = "<LOCAL_PATH>\AppData\Local\Temp\smali"
 $cp = "$smali\smali.jar;$smali\dexlib2.jar;$smali\guava.jar;$smali\antlr.jar;$smali\jcommander.jar;$smali\util.jar"
-$out = "C:\Users\Dohn\AppData\Local\Temp\fpsgraph\classes_new.dex"
+$out = "<LOCAL_PATH>\AppData\Local\Temp\fpsgraph\classes_new.dex"
 
 & $java -cp $cp org.jf.smali.Main assemble -a 28 -o $out `
-  "C:\Users\Dohn\AppData\Local\Temp\fpsgraph\smali"
+  "<LOCAL_PATH>\AppData\Local\Temp\fpsgraph\smali"
 ```
 
 ### 7.3 替换 dex、对齐、签名
 
 ```powershell
-python "C:\Users\Dohn\AppData\Local\Temp\fpsgraph\repack.py"
+python "<LOCAL_PATH>\AppData\Local\Temp\fpsgraph\repack.py"
 
-& "C:\Users\Dohn\AppData\Local\Temp\bt35\android-15\zipalign.exe" `
+& "<LOCAL_PATH>\AppData\Local\Temp\bt35\android-15\zipalign.exe" `
   -f 4 `
-  "C:\Users\Dohn\AppData\Local\Temp\fpsgraph\unsigned2.apk" `
-  "C:\Users\Dohn\AppData\Local\Temp\fpsgraph\aligned.apk"
+  "<LOCAL_PATH>\AppData\Local\Temp\fpsgraph\unsigned2.apk" `
+  "<LOCAL_PATH>\AppData\Local\Temp\fpsgraph\aligned.apk"
 
-& "C:\Users\Dohn\AppData\Local\Temp\bt35\android-15\apksigner.bat" sign `
-  --ks "C:\Users\Dohn\AppData\Local\Temp\fpsgraph\debug.keystore" `
+& "<LOCAL_PATH>\AppData\Local\Temp\bt35\android-15\apksigner.bat" sign `
+  --ks "<LOCAL_PATH>\AppData\Local\Temp\fpsgraph\debug.keystore" `
   --ks-pass pass:android `
   --key-pass pass:android `
   --ks-key-alias androiddebugkey `
-  --out "C:\Users\Dohn\AppData\Local\Temp\fpsgraph\fpsgraph_v17.apk" `
-  "C:\Users\Dohn\AppData\Local\Temp\fpsgraph\aligned.apk"
+  --out "<LOCAL_PATH>\AppData\Local\Temp\fpsgraph\fpsgraph_v17.apk" `
+  "<LOCAL_PATH>\AppData\Local\Temp\fpsgraph\aligned.apk"
 ```
 
 `repack.py` 会把 `classes_new.dex` 写进 `unsigned.apk` 的 `classes.dex` 条目，输出 `unsigned2.apk`。
@@ -494,7 +494,7 @@ python "C:\Users\Dohn\AppData\Local\Temp\fpsgraph\repack.py"
 
 ```powershell
 & "C:\platform-tools\adb.exe" install -r `
-  "C:\Users\Dohn\AppData\Local\Temp\fpsgraph\fpsgraph_v17.apk"
+  "<LOCAL_PATH>\AppData\Local\Temp\fpsgraph\fpsgraph_v17.apk"
 
 & "C:\platform-tools\adb.exe" shell am force-stop com.miui.securitycenter
 ```
@@ -538,7 +538,7 @@ Start-Sleep -Seconds 10
 Start-Sleep -Seconds 12
 
 & $adb shell "su -c 'screencap -p /data/local/tmp/s.png'"
-& $adb pull /data/local/tmp/s.png "C:\Users\Dohn\AppData\Local\Temp\s_v17.png"
+& $adb pull /data/local/tmp/s.png "<LOCAL_PATH>\AppData\Local\Temp\s_v17.png"
 & $adb shell "su -c 'rm /data/local/tmp/s.png'"
 ```
 
@@ -701,14 +701,14 @@ FPSGraph: release() intercepted
 
 | 路径 | 说明 |
 |---|---|
-| `C:\Users\Dohn\AppData\Local\Temp\fpsgraph\` | 模块构建目录 |
+| `<LOCAL_PATH>\AppData\Local\Temp\fpsgraph\` | 模块构建目录 |
 | `...\fpsgraph\classes_new.dex` | v17 汇编产物 |
 | `...\fpsgraph\fpsgraph_v17.apk` | v17 签名 APK（安装后按习惯删除） |
-| `C:\Users\Dohn\AppData\Local\Temp\MIUISecurityCenter.apk` | 从设备拉取的原包，66,997,874 B |
-| `C:\Users\Dohn\AppData\Local\Temp\sec_smali\` / `sec_smali3\` | SecurityCenter dex 的 baksmali 输出 |
+| `<LOCAL_PATH>\AppData\Local\Temp\MIUISecurityCenter.apk` | 从设备拉取的原包，66,997,874 B |
+| `<LOCAL_PATH>\AppData\Local\Temp\sec_smali\` / `sec_smali3\` | SecurityCenter dex 的 baksmali 输出 |
 | `...\layout_res_cO0.xml.xml` | 新版布局反编译 |
 | `...\layout_game_toolbox_performance_panel_view_res_iwB.xml.xml` | 旧版布局反编译 |
-| `C:\Users\Dohn\AppData\Local\Temp\modules_config.db` | LSPosed 配置副本（含 `-wal`/`-shm`） |
+| `<LOCAL_PATH>\AppData\Local\Temp\modules_config.db` | LSPosed 配置副本（含 `-wal`/`-shm`） |
 
 ### 关键反编译文件
 
@@ -730,7 +730,7 @@ FPSGraph: release() intercepted
 3. 改完运行：
 
 ```powershell
-cd "C:\Users\Dohn\Desktop\FPS帧率图改造"
+cd "<LOCAL_PATH>\Desktop\FPS帧率图改造"
 .\rebuild.ps1 -Install
 ```
 
@@ -931,7 +931,7 @@ fpsgraph               Vector 侧 disabled
 
 **保留产物**：
 
-- `C:\Users\Dohn\AppData\Local\Temp\patched_sec_signed.apk`（65 MB，布局已改 251×54dp，需 CorePatch 才能挂载）
+- `<LOCAL_PATH>\AppData\Local\Temp\patched_sec_signed.apk`（65 MB，布局已改 251×54dp，需 CorePatch 才能挂载）
 - `FPS帧率图改造\fpsgraph.apk`（16.8 KB，`xposedminversion=93`，含 `PanelSwapHook`）
 - `FPS帧率图改造\src\*`（全部 smali 源码，含 `PanelSwapHook.smali`）
 - `F:\device_backup\boot_20261127.img` / `vbmeta_20261127.img`

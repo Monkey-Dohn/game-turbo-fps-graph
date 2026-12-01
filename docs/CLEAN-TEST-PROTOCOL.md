@@ -38,7 +38,7 @@ com.miui.securitycore    4.4.4.4-4-260914
 /data/system/package_cache       1 个条目
 ```
 
-**待装目标**（`C:\Users\Dohn\Desktop\oldgameturbo\`）：
+**待装目标**（`<LOCAL_PATH>\Desktop\oldgameturbo\`）：
 
 ```
 system/product/priv-app/MIUISecurityCenter/MIUISecurityCenter.apk   57,906,706 B  12.3.5-260211.0.1
@@ -118,12 +118,12 @@ $ADB -s $D shell "logcat -d -b crash | grep -c 'Process: com.miui.securitycenter
 
 ```bash
 # 在电脑上（PowerShell）
-$M = "C:\Users\Dohn\Desktop\oldgameturbo\_testmod"
+$M = "<LOCAL_PATH>\Desktop\oldgameturbo\_testmod"
 Remove-Item -Recurse -Force $M -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Path "$M\system\product\priv-app\MIUISecurityCenter" -Force | Out-Null
 
 # 只放 securitycenter 一个 APK
-Copy-Item "C:\Users\Dohn\Desktop\oldgameturbo\system\product\priv-app\MIUISecurityCenter\MIUISecurityCenter.apk" `
+Copy-Item "<LOCAL_PATH>\Desktop\oldgameturbo\system\product\priv-app\MIUISecurityCenter\MIUISecurityCenter.apk" `
           "$M\system\product\priv-app\MIUISecurityCenter\MIUISecurityCenter.apk"
 
 @"
