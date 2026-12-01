@@ -6,3 +6,9 @@ OldGameTurbo-*.zip
 s_*.png
 s*.png
 *.log
+
+# 发布流程临时文件
+.release-*.md
+_rid.txt
+_rel_id.txt
+_rel_upload.txt
