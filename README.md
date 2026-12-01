@@ -138,7 +138,13 @@ adb shell dumpsys package com.miui.securitycenter | grep -m1 versionName
 
 1. **`securityadd` / `securitycore` 未降级**。旧面板里个别跳转（如「游戏中心」）可能因新版接口差异行为不同，主面板与曲线正常。
 2. **系统更新会覆盖**。OTA 后 `/product` 被重写，需要重新确认模块是否仍生效。
-3. **只测过一台设备**。securitycenter 与 ROM 绑定，换机型大概率不可用。
+3. **只在一台设备上验证过**（Redmi Note 9 Pro / HyperOS 4.0.5.0 / Android 17）。
+   securitycenter 与具体 ROM 强绑定，**换机型大概率不可用**。
+
+   > **更稳妥的做法**：不要直接装本仓库的 APK，而是**从你自己的 HyperOS 3 固件里提取
+   > `MIUISecurityCenter.apk`**，按 `system/product/priv-app/MIUISecurityCenter/` 放好再打包。
+   > 提取来源：旧版本的系统包、或同机型的 HyperOS 3 OTA 包（`product.img` → `priv-app/`）。
+   > 这样版本与你的设备匹配，也不会涉及本仓库分发第三方 APK 的问题。
 4. 首次安装若跳过「清脏」，几乎必然循环崩溃——按安装第 1 步做。
 
 ---
@@ -161,11 +167,10 @@ adb shell dumpsys package com.miui.securitycenter | grep -m1 versionName
 |---|---|
 | `module.prop` | Magisk 模块描述（`id=oldgameturbo`，`version=v1.1`） |
 | `system/product/priv-app/MIUISecurityCenter/MIUISecurityCenter.apk` | 被挂载的 securitycenter 12.3.5 |
-| `docs/DEVELOPMENT.md` | 全量开发复盘（16.3 已修订为「整包替换实际可行」） |
+| `docs/DEVELOPMENT.md` | 全量开发复盘（含 v1.02–v1.06 的 LSPosed 路线，已废止） |
 | `docs/OM-SETTINGS-TRACE.md` | `om_settings` 崩溃取证 + 12-01 真机判别实验 |
-| `docs/CLEAN-TEST-PROTOCOL.md` | 判别实验手册（已执行，结果见 TRACE §7） |
-| `docs/PORT-FEASIBILITY.md` | 早期错误判断的存档（顶部有警告块，不要照做） |
-| `LICENSE` | MIT |
+| `docs/CLEAN-TEST-PROTOCOL.md` | 判别实验手册（已执行，结果见 TRACE 末尾） |
+| `LICENSE` | MIT + APK 版权声明 |
 
 发布包（`.zip`）不入库，用 `OldGameTurbo-*.zip` 规则忽略。
 
