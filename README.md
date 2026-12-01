@@ -2,16 +2,18 @@
 
 把 HyperOS 4 / Android 17 上的 Game Turbo 性能面板换回 HyperOS 3 的旧版有帧率图的样式。
 
-旧版本LSPosed 模块 v1.02–v1.06 已淘汰，源码仅保留在 git 历史中。
+旧版本 LSPosed 模块 v1.02–v1.06 已淘汰，源码仅保留在 git 历史中。
 
-OS4包为移植包，但原理相同应该在其他机型上同样适用
+本仓库的包源自 HyperOS 4 设备（Redmi Note 9 Pro）的移植，**只在这一台机器上验证过**。
+原理上其他机型也适用，但 securitycenter 与具体 ROM 强绑定，换机型不保证可用——详见下方「已知限制」。
 
 ---
 
 ## 工作原理
 
- 通过用Magisk 模块把 `MIUISecurityCenter.apk`（12.3.5）放在 `system/product/priv-app/MIUISecurityCenter/`，
-   启动时通过 systemless bind mount 覆盖 `/product` 下的原文件
+用 Magisk 模块把 `MIUISecurityCenter.apk`（12.3.5）放在 `system/product/priv-app/MIUISecurityCenter/`，
+启动时通过 systemless bind mount 覆盖 `/product` 下的原文件。
+
 ---
 
 ## 效果
