@@ -1,7 +1,8 @@
 # om_settings 崩溃的真实成因（第 1 步 A-1 定位结论）
 
 > 范围：纯本地静态取证，**未连设备、未改任何 APK**。
-> 结论推翻 `PORT-FEASIBILITY.md` §1 的「崩溃点 A」判断，也否定了它的 A-1/A-2/A-3 三档修复路径。
+> 结论推翻早期方案文档（`PORT-FEASIBILITY.md`，已从仓库移除，见 git 历史）§1 的「崩溃点 A」判断，
+> 也否定了它的 A-1/A-2/A-3 三档修复路径。
 
 ---
 
@@ -302,6 +303,6 @@ logcat -d -b crash | grep -c 'Process: com.miui.securitycenter'
 
 ### 结论修正
 
-`PORT-FEASIBILITY.md` 与 `DEVELOPMENT.md` 16.3 里"整包替换不可行"的结论**作废**。
+早期方案文档（`PORT-FEASIBILITY.md`，已移除）与 `DEVELOPMENT.md` 16.3 里"整包替换不可行"的结论**作废**。
 11-27 那次崩溃的真实原因是当时反复 `pm install -r` + 清 `package_cache` 造成的
 **PMS 元数据污染**（新 manifest + 旧资源表混装），不是跨版本不兼容。
