@@ -788,11 +788,36 @@ cd "C:\Users\Dohn\Desktop\FPS帧率图改造"
 
 旧布局、旧 id、旧 dimen 都还在 APK 里，只是没有代码引用。
 
-### 16.3 路线 A：整包替换旧 securitycenter —— 不可行
+### 16.3 路线 A：整包替换旧 securitycenter —— ~~不可行~~ **【2026-12-01 修订：实际可行】**
 
-- 旧版 12.3.5 换到新系统：`Failed to parse XML configuration from om_settings`、
-  `No package ID 7f found for resource ID 0x7f08039f`（新版独有资源），Application 起不来，进程循环崩溃。
-- 根因是 **API/资源版本不兼容**，不是签名问题（两版签名相同，均为 MIUI 平台签名 `c9009d01…`）。
+> **⚠️ 本节原结论已被推翻。**
+>
+> 2026-12-01 20:30 实测：**只替换 securitycenter 到 12.3.5，系统正常运行，零崩溃，
+> 面板完整恢复旧版（251×54dp 曲线 + 历史保留）。**
+>
+> 11-27 那次"循环崩溃"的真实原因是**环境脏**，不是跨版本不兼容：
+> 当时反复 `pm install -r /product/.../MIUISecurityCenter.apk`（把包装成 `/data/app` 更新层）
+> + 清 `/data/system/package_cache/*`，导致 PMS 元数据漂移——
+> **manifest 用新版的（NSWC=`0x7f15004a`）、资源表用旧版的（该 ID=`xml/om_settings`）**，
+> 于是框架拿 PreferenceScreen 的 XML 当 network-security-config 解析 → 硬失败。
+>
+> 两个完整 APK 各自都自洽（旧版 NSWC=`0x7f150045`，新版=`0x7f15004a`，各自指向合法的
+> `network_security_config`），**都不可能单独产生这个错误**。
+>
+> 干净的判别实验与结果见 [`OM-SETTINGS-TRACE.md`](OM-SETTINGS-TRACE.md) 与
+> [`CLEAN-TEST-PROTOCOL.md`](CLEAN-TEST-PROTOCOL.md)。
+>
+> **正确做法**：
+> 1. `pm uninstall-system-updates com.miui.securitycenter` → 清 `package_cache` → 重启
+> 2. **只挂 securitycenter 一个包**（securityadd / securitycore 无需降级）
+> 3. 重启后 `versionName` 变 `12.3.5-260211.0.1` 且 `crash: 0 条`
+>
+> 以下为原始（错误）记录，保留作排查路径存档。
+
+- ~~旧版 12.3.5 换到新系统：`Failed to parse XML configuration from om_settings`、
+  `No package ID 7f found for resource ID 0x7f08039f`（新版独有资源），Application 起不来，进程循环崩溃。~~
+- ~~根因是 **API/资源版本不兼容**，不是签名问题（两版签名相同，均为 MIUI 平台签名 `c9009d01…`）。~~
+- **实际根因**：PMS 元数据污染（manifest 与资源表不同源），非版本不兼容。
 
 ### 16.4 路线 B：改 APK 布局 XML + Magisk 挂载 —— 卡在签名
 

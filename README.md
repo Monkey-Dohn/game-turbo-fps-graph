@@ -1,9 +1,24 @@
-# Game Turbo 帧率曲线改造（HyperOS 4 / Android 17）
+# Game Turbo 帧率曲线改造 v1.3
 
-给小米澎湃 OS 4 的 Game Turbo 性能面板恢复帧率曲线，并尝试把面板外观还原成旧版（v12.3.5）的 `251×54dp` 样式。
+把 HyperOS 4 / Android 17 上的 Game Turbo 性能面板换回 HyperOS 3（securitycenter `12.3.5`）的旧版样式：`251×54dp` 帧率曲线默认可见、关掉面板再打开历史接得上、底部恢复「均衡 / 性能」RadioGroup。
 
-> **当前状态：分支工作未合入主线，`v1.02` 是唯一实测可用的发布版本。**
-> 旧版面板还原在这台设备上被 Xposed 框架限制卡住，详见 [已知问题](#已知问题)。
+> **v1.3 是这条改造的最终形态：不再依赖 Xposed / LSPosed。**
+> 用一个 Magisk 模块把 `com.miui.securitycenter` 做 systemless 替换即可。
+> 之前的 LSPosed 模块（v1.02–v1.06）已被淘汰，源码只保留在 git 历史里。
+
+---
+
+## 效果
+
+| | HyperOS 4 原生（13.6.5） | 本模块（12.3.5） |
+|---|---|---|
+| 帧率曲线 | `gone + 0dp`，被隐藏 | **`251×54dp`，默认可见** |
+| 曲线历史 | 关面板再开就清空 | **常驻保留，关了再开接得上** |
+| 顶部读数 | 圆环 + 单个数字 | **`平均31FPS 抖动1FPS  实时29FPS`** |
+| 模式切换 | 圆角按钮 | **旧版 RadioGroup（均衡 \| 性能）** |
+| 功能网格 | 改版布局 | **旧版：性能配置 / 内存清理 / 变声器 / 截屏 / 录屏 / 消息屏蔽 / 攻略站 / 准星辅助 / 息屏挂机 / 弹幕通知 / 亮度 / WLAN** |
+
+**只替换 `com.miui.securitycenter`，`securityadd` 与 `securitycore` 保持原版本不动。**
 
 ---
 
@@ -11,137 +26,164 @@
 
 | 项目 | 值 |
 |---|---|
-| 机型 | Xiaomi `M2007J17C` / `gauguinpro` |
+| 机型 | Xiaomi `M2007J17C` / `gauguinpro`（Redmi Note 9 Pro） |
 | 系统 | HyperOS `4.0.5.0.XPCCNXM` |
 | Android | 17 / SDK 37 |
 | Build | `CP2A.260605.016` |
-| Game Turbo 宿主 | `com.miui.securitycenter` `13.6.5-261003.0.1` |
-| Root | Magisk 31.1 + Zygisk Next |
-| Hook 框架 | LSPosed 2.2.1 / Vector 2.2（两者在本机均有兼容性问题） |
-| 模块包名 | `com.xiaomi.fpsgraph` |
+| 替换包 | `com.miui.securitycenter` **12.3.5-260211.0.1**（来自 HyperOS 3） |
+| 原版本 | `13.6.5-261003.0.1` |
+| Root | Magisk（31.1 实测）/ KernelSU / APatch |
 
-其它机型或 HyperOS 版本可以复用思路，但布局资源 ID 和混淆后的类名可能不同，**不保证直接可用**。不要为了适配其它版本去替换系统 APK。
-
----
-
-## 版本状态
-
-| 版本 | 状态 | 说明 |
-|---|---|---|
-| `v1.02` | ✅ **可用** | 曲线恢复 + 36dp 圆环 + 均衡蓝/性能红；面板开着 0 jank，关闭后 CPU 0.0% |
-| `v1.03`–`v1.05` | 实验 | 历史版本，均未解决「关面板再开曲线接不上」 |
-| `v1.06` | ⚠️ **未生效** | 增加了 `Entry.smali`（libxposed 现代 API）与 `PanelHook` 的 54dp/251dp 参数，但模块在本机无法被框架加载 |
+其它机型可以复用思路，但 securitycenter 与具体 ROM 强绑定，**不保证可用**。
 
 ---
 
-## 核心结论（静态分析已验证）
+## 安装
 
-**新旧版本的 `FrameRateView` 是同一份实现**：
+### 0. 前置
 
-- `12.3.5` 与 `13.6.5` 的 `com.miui.gamebooster.framerate.FrameRateView.smali` **行数完全相同（1948 行）**，常量位置逐行对应
-- 三个绘制参数默认值一致：
-  - `gb_frame_rate_view_default_inner_padding` = **6.0dip**
-  - `gb_frame_rate_view_curve_width` = 2.0dip
-  - `gb_frame_rate_view_scale_text_size` = 8.0dip
+1. 已 root；
+2. 设备上没有其它「安全中心降级」类残留模块（会互相打架）；
+3. 先备份原包：
 
-**所以曲线绘制逻辑从未改变，视觉差异 100% 来自布局**：
+```bash
+adb shell su -c 'cp /product/priv-app/MIUISecurityCenter/MIUISecurityCenter.apk /sdcard/MIUISecurityCenter-stock.apk'
+```
 
-| | 旧版布局 | 新版布局 |
-|---|---|---|
-| `frame_rate_view` | `251dp × 54dp`，默认可见 | `0dp × 0dp`，`visibility=gone` |
-| 约束 | 居中（constraintStart/End） | 仅 Start/Top |
+### 1. 清脏（不能省）
 
-旧布局资源在新版 APK 中**仍然存在**（`layout/game_toolbox_performance_panel_view` = `0x7f0e01df`，`id/game_mode_fps_graphic` = `0x7f0b0516`），只是没有代码引用。
+```bash
+# 1) 卸掉 /data/app 的更新层
+adb shell su -c 'pm uninstall-system-updates com.miui.securitycenter'
+
+# 2) 清 PMS 解析缓存
+adb shell su -c 'rm -rf /data/system/package_cache/*'
+
+# 3) 确认已回 /product
+adb shell pm path com.miui.securitycenter
+# 必须输出: package:/product/priv-app/MIUISecurityCenter/MIUISecurityCenter.apk
+```
+
+**为什么**：挂载只换了 APK 文件，不会让 PMS 重新解析。如果 PMS 仍留着新版的元数据，
+`0x7f15004a` 在旧资源表里是 `xml/om_settings`（根标签 `<PreferenceScreen>`），框架却拿它当
+`network-security-config` 解析 → `XmlPullParserException` → `Unable to instantiate application`
+→ 循环崩溃。清缓存 + 重启让元数据与文件同源，这个坑就不会出现。
+
+### 2. 安装模块
+
+```bash
+adb push OldGameTurbo-v1.3.zip /sdcard/
+adb shell su -c 'magisk --install-module /sdcard/OldGameTurbo-v1.3.zip'
+adb reboot
+```
+
+也可以在 Magisk App → 模块 → 从本地安装，选择该 zip。
+
+### 3. 验证
+
+```bash
+# 版本切过去了
+adb shell dumpsys package com.miui.securitycenter | grep -m1 versionName
+# 期望: versionName=12.3.5-260211.0.1
+
+# 零崩溃
+adb shell "logcat -d -b crash | grep -c 'Process: com.miui.securitycenter'"
+# 期望: 0
+
+# 挂载生效
+adb shell "mount | grep -c 'product.*MIUISecurityCenter'"
+# 期望: 1
+```
+
+进任意游戏 → 左上角向内滑出侧边栏 → 看到旧版面板即为成功。
 
 ---
 
-## 项目结构
+## 回滚
+
+```bash
+# 模块级禁用
+adb shell su -c 'touch /data/adb/modules/oldgameturbo/disable'
+adb reboot
+```
+
+彻底移除：
+
+```bash
+adb shell su -c 'rm -rf /data/adb/modules/oldgameturbo'
+adb shell su -c 'pm uninstall-system-updates com.miui.securitycenter'
+adb reboot
+```
+
+**boot loop 时**（adb 连不上）：
+
+1. 长按电源键强制关机；
+2. 音量上 + 电源进 Recovery（TWRP）；
+3. `Mount` → 勾选 `Data`；
+4. `Advanced` → `File Manager` → `/data/adb/modules/oldgameturbo/` → 新建 `disable` 文件；
+5. 重启。
+
+回滚后必查：
+
+```bash
+adb shell pm path com.miui.securitycenter
+# 必须是 /product/priv-app/MIUISecurityCenter/MIUISecurityCenter.apk
+adb shell dumpsys package com.miui.securitycenter | grep -m1 versionName
+# 必须回到 13.6.5-261003.0.1
+```
+
+---
+
+## 已知限制
+
+1. **`securityadd` / `securitycore` 未降级**。旧面板里个别跳转（如「游戏中心」）可能因新版接口差异行为不同，主面板与曲线正常。
+2. **系统更新会覆盖**。OTA 后 `/product` 被重写，需要重新确认模块是否仍生效。
+3. **只测过一台设备**。securitycenter 与 ROM 绑定，换机型大概率不可用。
+4. 首次安装若跳过「清脏」，几乎必然循环崩溃——按安装第 1 步做。
+
+---
+
+## 工作原理
+
+1. Magisk 模块把 `MIUISecurityCenter.apk`（12.3.5）放在 `system/product/priv-app/MIUISecurityCenter/`，
+   启动时通过 systemless bind mount 覆盖 `/product` 下的原文件。
+2. 旧版布局里 `FrameRateView` 是 `251×54dp` + 默认可见（新版是 `gone + 0dp`），
+   且旧面板的 View 常驻不销毁 → `FrameRateViewController.release()` 不执行 →
+   `FrameRateDataService` 不被 `stopService` → **曲线历史得以保留**。
+3. 旧版与新版的 `FrameRateView.smali` **是同一份 1948 行实现**，绘制参数默认值完全相同
+   （6dp 内边距 / 2dp 线宽 / 8dp 刻度）。视觉差异 **100% 来自布局**。
+
+---
+
+## 仓库结构
 
 | 路径 | 用途 |
 |---|---|
-| `src/Main.smali` | 老 API 入口（`IXposedHookLoadPackage`），注册全部 Hook |
-| `src/Entry.smali` | 现代 libxposed API 入口（`XposedModule` + `XposedModuleInterface` 的 6 个方法） |
-| `src/PanelHook.smali` | 恢复曲线、自绘圆形表盘、调整 FPS 位置；v1.06 增加 `54dp` / `251dp` / `setPadding(6dp)` |
-| `src/PanelSwapHook.smali` | 实验：inflate 后把 `PerformancePanelViewNew` 替换为旧面板 |
-| `src/GraphScaleHook.smali` | 曲线横向铺满（`getCoordinatorSizeX`） |
-| `unsigned.apk` | 基础壳（manifest + `resources.arsc` + `assets/xposed_init`） |
-| `build-module.ps1` | **完整构建链路**：smali→dex、重打 zip（`resources.arsc` 保持 STORED）、`zipalign -f 4`、`apksigner` |
-| `rebuild.ps1` | 简化版：只替换 dex |
-| `debug.keystore` | 调试签名，非生产 key |
-| `docs/DEVELOPMENT.md` | 完整开发复盘（991 行，含 16.9 节真实根因） |
-| `docs/NEXT-STEPS.md` | 可执行步骤手册（已完成标记 + 5 条根因摘要） |
-| `docs/PUBLISH-TO-GITHUB.md` | 发布手册（SSH deploy key / hosts / API 通道） |
+| `module.prop` | Magisk 模块描述（`id=oldgameturbo`，`version=v1.3`） |
+| `system/product/priv-app/MIUISecurityCenter/MIUISecurityCenter.apk` | 被挂载的 securitycenter 12.3.5 |
+| `docs/DEVELOPMENT.md` | 全量开发复盘（16.3 已修订为「整包替换实际可行」） |
+| `docs/OM-SETTINGS-TRACE.md` | `om_settings` 崩溃取证 + 12-01 真机判别实验 |
+| `docs/CLEAN-TEST-PROTOCOL.md` | 判别实验手册（已执行，结果见 TRACE §7） |
+| `docs/PORT-FEASIBILITY.md` | 早期错误判断的存档（顶部有警告块，不要照做） |
+| `LICENSE` | MIT |
+
+发布包（`.zip`）不入库，用 `OldGameTurbo-*.zip` 规则忽略。
 
 ---
 
-## 构建
+## 旧版本说明
 
-```powershell
-# 完整链路（推荐）
-.\build-module.ps1 -Template ".\unsigned.apk" -Out ".\fpsgraph.apk"
-
-# 或简化版
-.\rebuild.ps1
-```
-
-**关键要求**：`resources.arsc` 必须以 **STORED（不压缩）** 存储且 **4 字节对齐**，否则 Android R+ 报：
-
-```
-Failure [-124: Failed parse during installPackageLI: Targeting R+ (version 30 and above)
-requires the resources.arsc of installed APKs to be stored uncompressed and aligned on a 4-byte boundary]
-```
-
-`zipalign` 对某些包结构会报 `Unable to open ... as zip archive`，此时用 Python 手工构建 zip（见 `docs/DEVELOPMENT.md` 16.8）。
-
----
-
-## 已知问题
-
-### 1. 模块在框架中不加载（阻塞 v1.06）
-
-LSPosed 2.2.1 与 Vector 2.2 都出现同一现象：
-
-```
-:ui 进程里：
-  vector so  = 4 处   ← 注入器进去了
-  zygisk so  = 6 处   ← 底层机制在
-  libxposed  = 0      ← 框架本体缺席 → 模块永远收不到回调
-```
-
-- `securitycenter:ui` 跑在 **uid 1000（system）**，不是 app 的 10300
-- scope 已试：`android/0`、`com.miui.securitycenter/0`、`system/0`（含 `cli scope set` 覆盖写）
-- 参考 Vector issue [#1104](https://github.com/JingMatrix/Vector/issues/1104)：framework scope 有两种拼写（`system` / `android`），只有 `system` 会被 `systemServerModuleRows()` 读到——但那条针对 `system_server`，`:ui` 不是它
-
-**结论**：Vector 对 `uid 1000` 进程不加载 libxposed 运行时，非配置可解。
-
-### 2. 关面板再开曲线接不上
-
-新版面板 `detach` 时调用 `FrameRateViewController.g()` → `unbindService` + `stopService`，而 `FrameRateDataService` 是 bind-only 且数据只存在内存 `CopyOnWriteArrayList` 里。拦截 `release` 会导致 `ServiceConnection` 泄漏 + 回调 fan-out → 严重卡顿。
-
-### 3. 改 APK 布局路线不可行
-
-debug 签名的系统 APK 会被 PMS 拒绝，`com.miui.securitycenter` 会**整个从系统消失**。恢复方法：`pm uninstall-system-updates com.miui.securitycenter`。
-
-需要 CorePatch 关闭签名校验，而 CorePatch 是 LSPosed 模块——回到问题 1。
-
----
-
-## 环境踩坑速查
-
-| 坑 | 现象 | 解法 |
+| 版本 | 方向 | 状态 |
 |---|---|---|
-| `service.sh` 权限 644 | `lspd`/`vectord` 不启动，日志只有一行 | `chmod 755 service.sh daemon lspd` |
-| Magisk 31.1 | 对含 `zygisk/` 目录的模块打 `ignore`，`service.sh` 不执行 | `/data/adb/service.d/` 加等 `boot_completed` 的保险脚本 |
-| `pm install -r` 系统应用 | 装成 `/data/app` 更新层，Activity 全解析失败 | `pm uninstall-system-updates` |
-| `apktool b -s` | `-s` 只对 `decode` 有效 | 删 `smali*/` 目录，让它用 `original/` 的 dex |
-| apktool 重建丢 dex | 只剩 `classes2.dex` | 从原 APK 补 `classes/3/4.dex` |
-| 锁屏下 `am start` | 报 `Activity does not exist` | `adb shell wm dismiss-keyguard` |
-| `MainActivity` 打不开 | 误判为损坏 | 正常现象，安全中心入口是设置→安全 |
+| `v17` / `v1.02` | LSPosed Hook：恢复曲线、36dp 圆环 | 历史版本 |
+| `v1.06` | LSPosed 现代 API + 旧面板还原 | 未生效（框架对本机 `uid 1000` 进程不加载 libxposed） |
+| **`v1.3`** | **Magisk 整包替换 securitycenter 12.3.5** | **当前最终版本，真机验证通过** |
+
+v1.3 起 LSPosed 路线废止：目标已经用「换包」直接达成，不需要再绕 Hook。
 
 ---
 
 ## License
 
-[MIT](LICENSE)
-
-本项目与小米 / 小米澎湃 OS 官方无关；Xiaomi、HyperOS、Game Turbo 是其各自权利人的商标。使用本改造造成的设备问题由使用者自行承担。
+[MIT](LICENSE)。`MIUISecurityCenter.apk` 版权归小米科技所有，本模块仅作 systemless 挂载，
+不修改其内容。使用风险自负；本项目与小米 / 澎湃 OS 官方无关。

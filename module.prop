@@ -1,0 +1,6 @@
+id=oldgameturbo
+name=Old Game Turbo Panel (HyperOS 3 → 4)
+version=v1.3
+versionCode=3
+author=Dohn
+description=Restore the legacy HyperOS 3 Game Turbo panel on HyperOS 4 / Android 17. Replaces com.miui.securitycenter with 12.3.5 (251x54dp FPS curve with history, legacy RadioGroup mode switch). securityadd / securitycore untouched.
