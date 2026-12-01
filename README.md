@@ -5,7 +5,7 @@
 旧版本 LSPosed 模块 v1.02–v1.06 已淘汰，源码仅保留在 git 历史中。
 
 本仓库的包源自 HyperOS 4 设备（Redmi Note 9 Pro）的移植，**只在这一台机器上验证过**。
-原理上其他机型也适用，但 securitycenter 与具体 ROM 强绑定，换机型不保证可用——详见下方「已知限制」。
+原理上其他机型也适用，详见下方「已知限制」。
 
 ---
 
@@ -38,7 +38,7 @@
 | 原版本 | `13.6.5-261003.0.1` |
 | Root | Magisk（31.1 实测）/ KernelSU / APatch |
 
-其它机型可以复用思路，但 securitycenter 与具体 ROM 强绑定，**不保证可用**。
+其它机型可以复用思路。
 
 
 
@@ -145,7 +145,6 @@ adb shell dumpsys package com.miui.securitycenter | grep -m1 versionName
 1. **`securityadd` / `securitycore` 未降级**。旧面板里个别跳转（如「游戏中心」）可能因新版接口差异行为不同，主面板与曲线正常。
 2. **系统更新会覆盖**。OTA 后 `/product` 被重写，需要重新确认模块是否仍生效。
 3. **只在一台设备上验证过**（Redmi Note 9 Pro / HyperOS 4.0.5.0 / Android 17）。
-   securitycenter 与具体 ROM 强绑定，**换机型大概率不可用**。
 
    > **更稳妥的做法**：不要直接装本仓库的 APK，而是**从你自己的 HyperOS 3 固件里提取
    > `MIUISecurityCenter.apk`**，按 `system/product/priv-app/MIUISecurityCenter/` 放好再打包。
