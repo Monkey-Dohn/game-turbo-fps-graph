@@ -1,4 +1,4 @@
-# Game Turbo 帧率曲线改造 v1.1
+# HyperOS4 FPS Graph v1.1
 
 把 HyperOS 4 / Android 17 上的 Game Turbo 性能面板换回 HyperOS 3 的旧版有帧率图的样式。
 
@@ -152,7 +152,7 @@ adb shell dumpsys package com.miui.securitycenter | grep -m1 versionName
    > 这样版本与你的设备匹配，也不会涉及本仓库分发第三方 APK 的问题。
    >
    > 手上没有 HyperOS 3 固件的话，Release 页也单独放了原版 APK 可直接下载：
-   > [`MIUISecurityCenter-12.3.5-260211.0.1.apk`](https://github.com/Monkey-Dohn/game-turbo-fps-graph/releases/download/v1.1/MIUISecurityCenter-12.3.5-260211.0.1.apk)
+   > [`MIUISecurityCenter-12.3.5-260211.0.1.apk`](https://github.com/Monkey-Dohn/hyperos4-fps-graph/releases/download/v1.1/MIUISecurityCenter-12.3.5-260211.0.1.apk)
    > （57,906,706 B，md5 `3472a0433f2f859ce92cf93d6ade4aad`）——**先校验 md5 再放进模块目录**，
    > 57 MB 的文件从 GitHub 拉取时有概率截断。
 4. 首次安装若跳过「清脏」，几乎必然循环崩溃——按安装第 1 步做。
